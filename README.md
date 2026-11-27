@@ -2,7 +2,7 @@
 
 [**简体中文**](README.md) · [English](README.en.md)
 
-[![version](https://img.shields.io/badge/version-0.1.0-blue)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.1.1-blue)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh](https://img.shields.io/badge/DSH-%E2%89%A50.2.0--rc.2-8b5cf6)](https://github.com/KunKun24/dsh-sidebar-editor)
 
@@ -32,7 +32,7 @@ DSH 的左侧栏条目越装越多，官方只有「固定」一种整理方式�
 ### 方式一：Release 包（推荐）
 
 ```bash
-dsh plugin --profile web add https://github.com/KunKun24/dsh-sidebar-editor/releases/download/v0.1.0/dsh-sidebar-editor-0.1.0.tgz
+dsh plugin --profile web add https://github.com/KunKun24/dsh-sidebar-editor/releases/download/v0.1.1/dsh-sidebar-editor-0.1.0.tgz
 ```
 
 ### 方式二：本地源码

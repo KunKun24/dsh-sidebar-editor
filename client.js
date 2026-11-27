@@ -116,11 +116,9 @@ window.__ModuleLoader__.load({
       );
       style.textContent = [
         ...rules,
-        '[data-se-menu]{display:flex;align-items:center;gap:8px;width:100%;border:0;background:transparent;cursor:pointer;font:inherit;color:inherit;text-align:left;padding:8px 12px;border-radius:6px}',
-        '[data-se-menu]:hover{background:var(--dsw-alias-bg-hover,rgba(127,127,127,.12))}',
-        '[data-se-menu][data-se-hidden-item]{opacity:.62}',
+        '[data-se-fallback]{display:flex;align-items:center;gap:6px;width:100%;min-height:34px;border:0;background:transparent;cursor:pointer;font:inherit;font-size:13px;line-height:20px;color:inherit;text-align:left;padding:6px 8px;border-radius:12px}',
         '[data-se-sep]{height:1px;margin:6px 8px;background:var(--dsw-alias-border-subtle,rgba(127,127,127,.22))}',
-        '[data-se-cap]{padding:6px 12px 2px;font-size:11px;opacity:.55}',
+        '[data-se-cap]{padding:6px 8px 2px;font-size:12px;line-height:16px;color:var(--dsw-alias-label-tertiary,rgba(127,127,127,.75))}',
       ].join('\n');
       return style;
     }
@@ -135,12 +133,43 @@ window.__ModuleLoader__.load({
       return null;
     }
 
+    function menuItemSkeleton(anchor) {
+      if (!anchor || anchor.tagName !== 'BUTTON') return null;
+      const label = anchor.querySelector('[class*="itemLabel"]');
+      const icon = anchor.querySelector('[class*="itemIcon"]');
+      if (!label || !icon) return null;
+      return { anchor, label, icon };
+    }
+
     function makeItem(text, options) {
-      const button = document.createElement('button');
-      button.type = 'button';
+      const skin = options && options.skin;
+      let button;
+      if (skin) {
+        button = skin.anchor.cloneNode(true);
+        button.removeAttribute('data-dsh-automatic-focus');
+        const label = button.querySelector('[class*="itemLabel"]');
+        if (label) label.textContent = text;
+        else button.textContent = text;
+        const iconId = options && options.iconId;
+        const svg = button.querySelector('svg');
+        const use = svg && svg.querySelector('use');
+        if (svg) {
+          if (iconId === null) {
+            const holder = svg.parentNode;
+            if (holder) holder.removeChild(svg);
+          } else if (iconId && use) {
+            use.setAttribute('href', '#' + iconId);
+            svg.setAttribute('data-icon', iconId);
+          }
+        }
+      } else {
+        button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('data-se-fallback', '1');
+        button.textContent = text;
+      }
       button.setAttribute('data-se-menu', '1');
       if (options && options.hiddenItem) button.setAttribute('data-se-hidden-item', '1');
-      button.textContent = text;
       button.addEventListener('click', (event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -176,10 +205,15 @@ window.__ModuleLoader__.load({
       const anchor = buttons.find((b) => CREATE_RE.test((b.textContent || '').trim())) || buttons[buttons.length - 1];
 
       const fragment = document.createDocumentFragment();
-      const separator = document.createElement('div');
-      separator.setAttribute('data-se-sep', '1');
+      const officialSep = menu.querySelector('[class*="separator"]');
+      const separator = officialSep ? officialSep.cloneNode(false) : document.createElement('div');
+      if (!officialSep) separator.setAttribute('data-se-sep', '1');
       fragment.appendChild(separator);
-      fragment.appendChild(makeItem(ownLabel() + '…', { onClick: () => openEditor(ctx) }));
+
+      const skin = menuItemSkeleton(anchor);
+      fragment.appendChild(
+        makeItem(ownLabel() + '…', { skin, iconId: 'dsw-icon-edit-outline-regular', onClick: () => openEditor(ctx) }),
+      );
 
       const hidden = readHidden();
       if (hidden.length) {
@@ -190,6 +224,8 @@ window.__ModuleLoader__.load({
         for (const label of hidden) {
           fragment.appendChild(
             makeItem(label, {
+              skin,
+              iconId: 'dsw-icon-eye-off-outline-regular',
               hiddenItem: true,
               onClick: () => {
                 const row = rowButton(label);
