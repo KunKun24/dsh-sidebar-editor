@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Sidebar editor",
+    "description": "Adds an Edit sidebar entry to the More menu so you can switch individual sidebar buttons off; hidden ones stay reachable from More."
+  }
+}

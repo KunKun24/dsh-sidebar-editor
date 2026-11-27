@@ -1,0 +1,61 @@
+{
+  "name": "dsh-sidebar-editor",
+  "version": "0.1.0",
+  "description": "侧边栏编辑器：在「更多」菜单里加一项，把左侧栏的按钮一个个藏起来，藏起来的仍能在「更多」里点开（DeepSeek Harness 插件）",
+  "icon": "icon.png",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/",
+    "icon.svg",
+    "icon.png",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "sidebar",
+    "sidebar-editor",
+    "navigation",
+    "ui",
+    "customization"
+  ],
+  "author": {
+    "name": "困困",
+    "url": "https://github.com/KunKun24"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KunKun24/dsh-sidebar-editor.git"
+  },
+  "homepage": "https://github.com/KunKun24/dsh-sidebar-editor#readme",
+  "bugs": {
+    "url": "https://github.com/KunKun24/dsh-sidebar-editor/issues"
+  },
+  "engines": {
+    "node": ">=22.13.0",
+    "dsh": ">=0.2.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  }
+}

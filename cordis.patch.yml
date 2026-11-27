@@ -1,0 +1,4 @@
+- insert:
+    - id: sidebar-editor
+      name: 'dsh-sidebar-editor'
+      config: {}
