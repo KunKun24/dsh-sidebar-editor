@@ -108,9 +108,17 @@ window.__ModuleLoader__.load({
       }
     }
 
+    let cssSignature = null;
+
     function renderCss() {
       const style = ensureStyle();
-      const rules = readHidden().map(
+      const hidden = readHidden();
+      const signature = hidden.join('\u0000');
+      if (cssSignature === signature && style.textContent) {
+        return style;
+      }
+      cssSignature = signature;
+      const rules = hidden.map(
         (label) =>
           `button[aria-label="${escapeAttr(label)}"]{display:none !important}`,
       );
@@ -118,6 +126,7 @@ window.__ModuleLoader__.load({
         ...rules,
         '[data-se-fallback]{display:flex;align-items:center;gap:6px;width:100%;min-height:34px;border:0;background:transparent;cursor:pointer;font:inherit;font-size:13px;line-height:20px;color:inherit;text-align:left;padding:6px 8px;border-radius:12px}',
         '[data-se-sep]{height:1px;margin:6px 8px;background:var(--dsw-alias-border-subtle,rgba(127,127,127,.22))}',
+        'dialog[data-se-dialog]::backdrop{background:rgba(0,0,0,.44)}',
         '[data-se-cap]{padding:6px 8px 2px;font-size:12px;line-height:16px;color:var(--dsw-alias-label-tertiary,rgba(127,127,127,.75))}',
       ].join('\n');
       return style;
@@ -182,20 +191,6 @@ window.__ModuleLoader__.load({
       return button;
     }
 
-    function openEditor(ctx) {
-      try {
-        const layout = ctx && typeof ctx.get === 'function' ? ctx.get('layout') : null;
-        if (layout && typeof layout.selectPanel === 'function') {
-          layout.selectPanel(NS);
-          return;
-        }
-      } catch {
-        /* layout service missing: fall through to the workspace fallback */
-      }
-      const plugins = ctx && typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : null;
-      if (plugins && typeof plugins.selectPanel === 'function') plugins.selectPanel(NS);
-    }
-
     function decorate(ctx) {
       const menu = menuRoot();
       if (!menu) return false;
@@ -212,7 +207,7 @@ window.__ModuleLoader__.load({
 
       const skin = menuItemSkeleton(anchor);
       fragment.appendChild(
-        makeItem(ownLabel() + '…', { skin, iconId: 'dsw-icon-edit-outline-regular', onClick: () => openEditor(ctx) }),
+        makeItem(ownLabel() + '…', { skin, iconId: 'dsw-icon-edit-outline-regular', onClick: () => openDialog() }),
       );
 
       const hidden = readHidden();
@@ -262,122 +257,272 @@ window.__ModuleLoader__.load({
       }));
     }
 
-    function EditorPanel() {
-      const [hidden, setHidden] = React.useState([]);
-      const [items, setItems] = React.useState([]);
+    const DIALOG_ATTR = 'data-se-dialog';
+    let dialogTimer = null;
 
-      React.useEffect(() => {
-        renderCss();
-        setHidden(readHidden());
-        const sync = () => {
-          setItems(sidebarLabels());
-          applyHiding();
-        };
-        sync();
-        const timer = setInterval(sync, 1200);
-        const observer = typeof MutationObserver === 'function' ? new MutationObserver(sync) : null;
-        if (observer) observer.observe(document.body, { childList: true, subtree: true });
-        return () => {
-          clearInterval(timer);
-          if (observer) observer.disconnect();
-        };
-      }, []);
+    function dialogOpen() {
+      return !!document.querySelector('[' + DIALOG_ATTR + ']');
+    }
 
-      const toggle = (label) => {
-        const next = hidden.includes(label) ? hidden.filter((x) => x !== label) : [...hidden, label];
-        writeHidden(next);
-        setHidden(next);
-        renderCss();
-      };
+    function closeDialog() {
+      const root = document.querySelector('[' + DIALOG_ATTR + ']');
+      if (root) {
+        if (typeof root.close === 'function' && root.open) {
+          try {
+            root.close();
+          } catch {
+            /* already closed */
+          }
+        }
+        root.remove();
+      }
+      if (dialogTimer) {
+        clearInterval(dialogTimer);
+        dialogTimer = null;
+      }
+      window.removeEventListener('keydown', onDialogKey, true);
+    }
 
-      const reset = () => {
+    function onDialogKey(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeDialog();
+      }
+    }
+
+    function makeSwitch(checked, onClick) {
+      const sw = document.createElement('button');
+      sw.type = 'button';
+      sw.setAttribute('role', 'switch');
+      sw.setAttribute('aria-checked', checked ? 'true' : 'false');
+      sw.style.cssText = [
+        'width:38px', 'height:22px', 'flex:0 0 auto', 'padding:0', 'border:0',
+        'border-radius:999px', 'cursor:pointer', 'position:relative',
+        'background:' + (checked ? 'var(--dsw-alias-state-success-primary,#16a34a)' : 'var(--dsw-alias-bg-neutral,rgba(127,127,127,.28))'),
+        'transition:background .15s ease',
+      ].join(';');
+      const knob = document.createElement('span');
+      knob.style.cssText = [
+        'position:absolute', 'top:2px', 'left:' + (checked ? '18px' : '2px'),
+        'width:18px', 'height:18px', 'border-radius:999px', 'background:#fff',
+        'transition:left .15s ease', 'box-shadow:0 1px 2px rgba(0,0,0,.2)',
+      ].join(';');
+      sw.appendChild(knob);
+      sw.addEventListener('click', onClick);
+      return sw;
+    }
+
+    function openDialog() {
+      if (dialogOpen()) return;
+      const zh = isZh();
+      renderCss();
+      applyHiding();
+
+      const overlay = document.createElement('dialog');
+      overlay.setAttribute(DIALOG_ATTR, '1');
+      overlay.style.cssText = [
+        'position:fixed', 'inset:0', 'z-index:2147483640', 'margin:auto',
+        'padding:16px', 'border:0', 'background:transparent',
+        'width:100%', 'max-width:none', 'height:100%', 'max-height:none',
+        'display:flex', 'align-items:center', 'justify-content:center',
+        'overflow:auto', 'color:inherit',
+      ].join(';');
+
+      const card = document.createElement('div');
+      card.setAttribute('role', 'dialog');
+      card.setAttribute('aria-modal', 'true');
+      card.style.cssText = [
+        'width:min(520px,100%)', 'max-height:min(78vh,640px)',
+        'display:flex', 'flex-direction:column',
+        'background:var(--dsw-alias-bg-base,#fff)',
+        'color:var(--dsw-alias-label-primary,#111)',
+        'border-radius:16px', 'overflow:hidden',
+        'box-shadow:0 24px 64px rgba(0,0,0,.3)',
+      ].join(';');
+
+      const head = document.createElement('div');
+      head.style.cssText = 'display:flex;align-items:center;gap:12px;padding:16px 18px 12px;';
+      const title = document.createElement('div');
+      title.textContent = zh ? '侧边栏编辑器' : 'Sidebar editor';
+      title.style.cssText = 'flex:1;min-width:0;font-size:15px;font-weight:600;';
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.setAttribute('data-se-dialog-close', '1');
+      close.setAttribute('aria-label', zh ? '关闭' : 'Close');
+      close.textContent = '✕';
+      close.style.cssText = [
+        'width:32px', 'height:32px', 'flex:0 0 auto', 'padding:0', 'border:0',
+        'border-radius:8px', 'background:transparent', 'color:inherit',
+        'opacity:.55', 'cursor:pointer', 'font-size:15px', 'line-height:32px',
+      ].join(';');
+      close.addEventListener('click', closeDialog);
+      head.appendChild(title);
+      head.appendChild(close);
+
+      const body = document.createElement('div');
+      body.setAttribute('data-se-body', '1');
+      body.style.cssText = [
+        'overflow-y:auto', 'overscroll-behavior:contain',
+        '-webkit-overflow-scrolling:touch', 'padding:2px 18px 10px',
+      ].join(';');
+
+      const foot = document.createElement('div');
+      foot.style.cssText = [
+        'display:flex', 'align-items:center', 'gap:12px',
+        'padding:10px 18px 12px',
+        'border-top:1px solid var(--dsw-alias-border-subtle,rgba(127,127,127,.16))',
+      ].join(';');
+      const hint = document.createElement('div');
+      hint.style.cssText = 'flex:1;min-width:0;font-size:11.5px;line-height:16px;opacity:.55;';
+      hint.textContent = zh ? '关掉的条目仍可在「更多」里打开' : 'Turned-off entries stay reachable from More';
+      const reset = document.createElement('button');
+      reset.type = 'button';
+      reset.setAttribute('data-se-reset', '1');
+      reset.textContent = zh ? '全部显示' : 'Show all';
+      reset.style.cssText = [
+        'flex:0 0 auto', 'border:1px solid var(--dsw-alias-border-subtle,rgba(127,127,127,.28))',
+        'background:transparent', 'color:inherit', 'border-radius:8px',
+        'padding:5px 11px', 'font-size:12px', 'cursor:pointer',
+      ].join(';');
+      reset.addEventListener('click', () => {
         writeHidden([]);
-        setHidden([]);
         renderCss();
-      };
+        applyHiding();
+        renderRows();
+      });
+      foot.appendChild(hint);
+      foot.appendChild(reset);
 
-      const rows = items.map((label) =>
-        h('div', {
-          key: label,
-          'data-se-label': label,
-          style: {
-            display: 'flex', alignItems: 'center', gap: 12, padding: '11px 2px',
-            borderTop: '1px solid var(--dsw-alias-border-subtle,rgba(127,127,127,.16))',
-          },
-        },
-          h('div', { style: { flex: 1, minWidth: 0 } },
-            h('div', { style: { fontSize: 13.5 } }, label),
-            h('div', { style: { fontSize: 11.5, opacity: .55, marginTop: 2 } },
-              hidden.includes(label)
-                ? (isZh() ? '已隐藏，仍可在「更多」里打开' : 'Hidden — still reachable from More')
-                : (isZh() ? '显示在左侧栏' : 'Shown in the sidebar')),
-          ),
-          h(Switch, { checked: !hidden.includes(label), onClick: () => toggle(label) }),
-        ),
-      );
+      card.appendChild(head);
+      card.appendChild(body);
+      card.appendChild(foot);
+      overlay.appendChild(card);
+      overlay.addEventListener('pointerdown', (event) => {
+        if (event.target === overlay) closeDialog();
+      });
+      overlay.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        closeDialog();
+      });
 
-      return h('div', {
-        'data-sidebar-editor': '1',
-        style: {
-          height: '100%', overflowY: 'auto', boxSizing: 'border-box',
-          padding: '38px 28px 60px', fontSize: 13.5, lineHeight: 1.6,
-          overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch',
-        },
-      }, h('div', { style: { maxWidth: 720, margin: '0 auto' } },
-        h('h1', { style: { fontSize: 21, margin: '0 0 6px' } }, isZh() ? '侧边栏编辑器' : 'Sidebar editor'),
-        h('p', { style: { margin: '0 0 22px', opacity: .62 } },
-          isZh()
-            ? '关掉的按钮会从左侧栏消失，下次打开也在。它们仍留在「更多」菜单里，随时能点开；想恢复就再把开关打开。'
-            : 'Turned-off buttons disappear from the left sidebar and stay hidden across reloads. They remain in the More menu so you can still open them — flip the switch back to restore.'),
-        h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '0 0 14px' } },
-          h('div', { style: { fontSize: 12, opacity: .5 } },
-            rows.length ? (isZh() ? `共 ${rows.length} 个条目` : `${rows.length} entries`) : (isZh() ? '正在读取侧边栏…' : 'Reading the sidebar…')),
-          h('button', {
-            type: 'button',
-            onClick: reset,
-            style: {
-              border: '1px solid var(--dsw-alias-border-subtle,rgba(127,127,127,.28))',
-              background: 'transparent', color: 'inherit', borderRadius: 6,
-              padding: '5px 11px', fontSize: 12, cursor: 'pointer',
-            },
-          }, isZh() ? '全部显示' : 'Show all'),
-        ),
-        rows.length ? rows : null,
-      ));
+      let signature = '';
+
+      function renderRows() {
+        const labels = sidebarLabels();
+        const hidden = readHidden();
+        const next = labels.join('\u0001') + '\u0000' + hidden.join('\u0001');
+        if (next === signature) return;
+        signature = next;
+
+        body.textContent = '';
+        if (!labels.length) {
+          const empty = document.createElement('div');
+          empty.style.cssText = 'padding:18px 0;font-size:12.5px;opacity:.55;';
+          empty.textContent = zh ? '正在读取侧边栏…' : 'Reading the sidebar…';
+          body.appendChild(empty);
+          return;
+        }
+
+        labels.forEach((label, index) => {
+          const isHidden = hidden.includes(label);
+          const row = document.createElement('div');
+          row.setAttribute('data-se-label', label);
+          row.style.cssText = [
+            'display:flex', 'align-items:center', 'gap:12px', 'padding:11px 0',
+            index ? 'border-top:1px solid var(--dsw-alias-border-subtle,rgba(127,127,127,.14))' : '',
+          ].join(';');
+
+          const text = document.createElement('div');
+          text.style.cssText = 'flex:1;min-width:0;';
+          const name = document.createElement('div');
+          name.style.cssText = 'font-size:13.5px;line-height:20px;';
+          name.textContent = label;
+          const state = document.createElement('div');
+          state.style.cssText = 'font-size:11.5px;line-height:16px;opacity:.55;margin-top:2px;';
+          state.textContent = isHidden
+            ? (zh ? '已隐藏，仍可在「更多」里打开' : 'Hidden — still reachable from More')
+            : (zh ? '显示在左侧栏' : 'Shown in the sidebar');
+          text.appendChild(name);
+          text.appendChild(state);
+
+          row.appendChild(text);
+          row.appendChild(makeSwitch(!isHidden, () => {
+            const list = readHidden();
+            const nextList = list.includes(label) ? list.filter((x) => x !== label) : [...list, label];
+            writeHidden(nextList);
+            renderCss();
+            applyHiding();
+            renderRows();
+          }));
+          body.appendChild(row);
+        });
+      }
+
+      renderRows();
+      document.body.appendChild(overlay);
+      if (typeof overlay.showModal === 'function') {
+        try {
+          overlay.showModal();
+        } catch {
+          /* fall through: the dialog still renders as a fixed overlay */
+        }
+      }
+      window.addEventListener('keydown', onDialogKey, true);
+      dialogTimer = setInterval(renderRows, 900);
     }
 
     function apply(ctx) {
       renderCss();
-      try {
-        ctx.slots.inject('main', () =>
-          ctx.slots.register({ name: 'main', key: NS }, EditorPanel),
-        );
-      } catch {
-        /* no main slot on this host */
-      }
+      applyHiding();
+
+      let queued = false;
+      const tick = () => {
+        queued = false;
+        renderCss();
+        if (menuRoot()) decorate(ctx);
+        applyHiding();
+      };
+      const schedule = () => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(tick);
+      };
 
       const start = () => {
-        decorate(ctx);
-        const observer = new MutationObserver(() => {
-          if (menuRoot()) decorate(ctx);
-          applyHiding();
-        });
+        tick();
+        const observer = new MutationObserver(schedule);
         observer.observe(document.body, { childList: true, subtree: true });
         return observer;
       };
+
       let observer = null;
       if (document.body) observer = start();
       else document.addEventListener('DOMContentLoaded', () => { observer = start(); }, { once: true });
 
+      const timer = setInterval(schedule, 900);
+      const onVisible = () => {
+        if (document.visibilityState === 'visible') tick();
+      };
+      document.addEventListener('visibilitychange', onVisible);
+      const onStorage = () => {
+        renderCss();
+        applyHiding();
+      };
+      window.addEventListener('storage', onStorage);
+
       if (ctx && typeof ctx.effect === 'function') {
         ctx.effect(() => () => {
+          clearInterval(timer);
           if (observer) observer.disconnect();
+          document.removeEventListener('visibilitychange', onVisible);
+          window.removeEventListener('storage', onStorage);
+          closeDialog();
           const style = document.getElementById(STYLE_ID);
           if (style) style.remove();
         });
       }
     }
 
-    return { apply, inject: ['slots'] };
+    return { apply };
   },
 });

@@ -2,7 +2,7 @@
 
 [**简体中文**](README.md) · [English](README.en.md)
 
-[![version](https://img.shields.io/badge/version-0.1.1-blue)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.2.0-blue)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh](https://img.shields.io/badge/DSH-%E2%89%A50.2.0--rc.2-8b5cf6)](https://github.com/KunKun24/dsh-sidebar-editor)
 
@@ -32,7 +32,7 @@ The entry lives in the menu you already know: open More and the last row is **Ed
 ### Option 1: release tarball (recommended)
 
 ```bash
-dsh plugin --profile web add https://github.com/KunKun24/dsh-sidebar-editor/releases/download/v0.1.1/dsh-sidebar-editor-0.1.0.tgz
+dsh plugin --profile web add https://github.com/KunKun24/dsh-sidebar-editor/releases/download/v0.2.0/dsh-sidebar-editor-0.2.0.tgz
 ```
 
 ### Option 2: local source
@@ -48,11 +48,11 @@ Reload the page, open More at the bottom of the sidebar, and the new **Edit side
 1. Click **More** at the bottom of the sidebar
 2. Click **Edit sidebar…**
 3. Switch off the entries you do not want — they leave the rail and show up under "Hidden" in More
-4. Bring one back from the panel, or click **Show all**
+4. Bring one back from the dialog, or click **Show all**
 
 ## Configuration
 
-Nothing to configure and no config file. Everything lives in the panel, with state kept in browser `localStorage`:
+Nothing to configure and no config file. Everything lives in the dialog, with state kept in browser `localStorage`:
 
 | Key | Content |
 | --- | --- |
@@ -63,7 +63,7 @@ State is per browser and per device; click **Show all** to clear it.
 ## Limitations
 
 - Entries are detected in the browser from button `aria-label`s (the pin button reads "Pin <name> to the sidebar"). If DSH restructures that markup, hiding stops working but nothing else breaks
-- Only the visible rows are hidden; plugin registrations are untouched, and stale switches disappear from the panel automatically
+- Only the visible rows are hidden; plugin registrations are untouched, and stale switches disappear from the dialog automatically
 - The More menu is rendered by a built-in DSH plugin with no extension point, so **Edit sidebar…** is injected from the browser side; a menu redesign simply skips the injection
 - Tested on DSH 0.2.0-rc.2 → 0.2.3
 
