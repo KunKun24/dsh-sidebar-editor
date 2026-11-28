@@ -8,7 +8,7 @@
 
 Too many entries in the left sidebar? Add one item to the More menu and switch the ones you do not need back off.
 
-![Sidebar editor demo](assets/demo.gif)
+![Sidebar editor demo](assets/demo-dialog.gif)
 
 > A DeepSeek Harness (DSH) plugin. Requires DSH 0.2.0-rc.2 or newer.
 
