@@ -17,21 +17,28 @@ window.__ModuleLoader__.load({
     const isZh = () => (navigator.language || '').toLowerCase().startsWith('zh');
     const ownLabel = () => (isZh() ? '编辑侧边栏' : 'Edit sidebar');
 
+    let memHidden = null;
+
     function readHidden() {
+      if (memHidden) return memHidden.slice();
       try {
         const raw = window.localStorage.getItem(STORE_KEY);
         const list = raw ? JSON.parse(raw) : [];
-        return Array.isArray(list) ? list.filter((x) => typeof x === 'string') : [];
+        const clean = Array.isArray(list) ? list.filter((x) => typeof x === 'string') : [];
+        memHidden = clean.slice();
+        return clean;
       } catch {
         return [];
       }
     }
 
     function writeHidden(list) {
+      memHidden = list.slice();
       try {
         window.localStorage.setItem(STORE_KEY, JSON.stringify(list));
+        return true;
       } catch {
-        /* sandboxed storage still works for the session */
+        return false;
       }
     }
 
@@ -375,6 +382,14 @@ window.__ModuleLoader__.load({
       const hint = document.createElement('div');
       hint.style.cssText = 'flex:1;min-width:0;font-size:11.5px;line-height:16px;opacity:.55;';
       hint.textContent = zh ? '关掉的条目仍可在「更多」里打开' : 'Turned-off entries stay reachable from More';
+      const normalHint = hint.textContent;
+      const warnHint = zh
+        ? '浏览器拒绝了本地存储，这次改动刷新后会丢失'
+        : 'Local storage is blocked, so these changes will be lost after a reload';
+      const setHint = (ok) => {
+        hint.textContent = ok ? normalHint : warnHint;
+        hint.style.opacity = ok ? '.55' : '.85';
+      };
       const reset = document.createElement('button');
       reset.type = 'button';
       reset.setAttribute('data-se-reset', '1');
@@ -385,10 +400,11 @@ window.__ModuleLoader__.load({
         'padding:5px 11px', 'font-size:12px', 'cursor:pointer',
       ].join(';');
       reset.addEventListener('click', () => {
-        writeHidden([]);
+        const ok = writeHidden([]);
         renderCss();
         applyHiding();
         renderRows();
+        setHint(ok);
       });
       foot.appendChild(hint);
       foot.appendChild(reset);
@@ -449,10 +465,11 @@ window.__ModuleLoader__.load({
           row.appendChild(makeSwitch(!isHidden, () => {
             const list = readHidden();
             const nextList = list.includes(label) ? list.filter((x) => x !== label) : [...list, label];
-            writeHidden(nextList);
+            const ok = writeHidden(nextList);
             renderCss();
             applyHiding();
             renderRows();
+            setHint(ok);
           }));
           body.appendChild(row);
         });

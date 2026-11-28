@@ -1,6 +1,6 @@
 {
   "name": "dsh-sidebar-editor",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "侧边栏编辑器：在「更多」菜单里加一项，把左侧栏的按钮一个个藏起来，藏起来的仍能在「更多」里点开（DeepSeek Harness 插件）",
   "icon": "icon.png",
   "type": "module",
