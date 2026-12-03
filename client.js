@@ -42,6 +42,40 @@ window.__ModuleLoader__.load({
       }
     }
 
+
+    const VERSION = '0.3.0';
+    const REPO = 'KunKun24/dsh-sidebar-editor';
+
+    /** 弹窗打开时顺手比对 GitHub 最新 Release；失败静默，不阻塞、不弹错。 */
+    function checkUpdate(onNewer) {
+      const key = 'dsh-update:' + REPO;
+      try {
+        const cached = JSON.parse(window.localStorage.getItem(key) || 'null');
+        if (cached && Date.now() - cached.at < 6 * 3600 * 1000) {
+          if (cached.latest && compareVersions(cached.latest, VERSION) > 0) onNewer(cached.latest);
+          return;
+        }
+      } catch (e) { /* ignore */ }
+      fetch('https://api.github.com/repos/' + REPO + '/releases/latest', {
+        headers: { accept: 'application/vnd.github+json' },
+      }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+        const tag = String((d && d.tag_name) || '').replace(/^v/, '');
+        if (!tag) return;
+        try { window.localStorage.setItem(key, JSON.stringify({ at: Date.now(), latest: tag })); } catch (e) {}
+        if (compareVersions(tag, VERSION) > 0) onNewer(tag);
+      }).catch(() => { /* silent */ });
+    }
+
+    function compareVersions(a, b) {
+      const pa = String(a || '').replace(/^v/, '').split('.').map((x) => Number(x) || 0);
+      const pb = String(b || '').replace(/^v/, '').split('.').map((x) => Number(x) || 0);
+      for (let i = 0; i < 3; i += 1) {
+        const d = (pa[i] || 0) - (pb[i] || 0);
+        if (d) return d > 0 ? 1 : -1;
+      }
+      return 0;
+    }
+
     function escapeAttr(value) {
       return String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
     }
@@ -362,9 +396,76 @@ window.__ModuleLoader__.load({
         'border-radius:8px', 'background:transparent', 'color:inherit',
         'opacity:.55', 'cursor:pointer', 'font-size:15px', 'line-height:32px',
       ].join(';');
+      const tiny = (text, onClick, attrs) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = text;
+        if (attrs) for (const [k, v] of Object.entries(attrs)) btn.setAttribute(k, v);
+        btn.style.cssText = [
+          'flex:0 0 auto', 'border:1px solid var(--dsw-alias-border-subtle,rgba(127,127,127,.28))',
+          'background:transparent', 'color:inherit', 'border-radius:8px',
+          'padding:5px 10px', 'font-size:12px', 'cursor:pointer',
+        ].join(';');
+        btn.addEventListener('click', onClick);
+        return btn;
+      };
+      const exportBtn = tiny(zh ? '导出' : 'Export', () => {
+        try {
+          const blob = new Blob([JSON.stringify({ hidden: readHidden() }, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'dsh-sidebar-editor.json';
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 2000);
+        } catch (e) { /* ignore */ }
+      }, { 'data-se-export': '1' });
+      const importBtn = tiny(zh ? '导入' : 'Import', () => picker.click(), { 'data-se-import': '1' });
+      const picker = document.createElement('input');
+      picker.type = 'file';
+      picker.accept = 'application/json,.json';
+      picker.style.display = 'none';
+      picker.addEventListener('change', async () => {
+        const file = picker.files && picker.files[0];
+        picker.value = '';
+        if (!file) return;
+        try {
+          const data = JSON.parse(await file.text());
+          const incoming = Array.isArray(data) ? data : (data && data.hidden) || [];
+          const known = new Set(sidebarLabels());
+          const merged = Array.from(new Set([
+            ...readHidden(),
+            ...incoming.filter((x) => typeof x === 'string' && known.has(x)),
+          ]));
+          const ok = writeHidden(merged);
+          renderCss();
+          applyHiding();
+          renderRows();
+          setHint(ok);
+        } catch (e) { /* ignore malformed files */ }
+      });
+
       close.addEventListener('click', closeDialog);
       head.appendChild(title);
+      head.appendChild(exportBtn);
+      head.appendChild(importBtn);
+      head.appendChild(picker);
       head.appendChild(close);
+      checkUpdate((latest) => {
+        const link = document.createElement('a');
+        link.setAttribute('data-se-update', '1');
+        link.href = 'https://github.com/' + REPO + '/releases/latest';
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'v' + latest + (zh ? ' 可用' : ' available');
+        link.style.cssText = [
+          'flex:0 0 auto', 'font-size:11.5px', 'padding:2px 8px', 'border-radius:999px',
+          'text-decoration:none', 'color:#1a7f37', 'background:rgba(46,160,67,.12)',
+          'border:1px solid rgba(46,160,67,.3)',
+        ].join(';');
+        head.insertBefore(link, close);
+      });
+      head.style.flexWrap = 'wrap';
 
       const body = document.createElement('div');
       body.setAttribute('data-se-body', '1');
@@ -422,19 +523,41 @@ window.__ModuleLoader__.load({
       });
 
       let signature = '';
+      let query = '';
+
+      const search = document.createElement('input');
+      search.type = 'search';
+      search.setAttribute('data-se-search', '1');
+      search.placeholder = zh ? '搜索条目…' : 'Filter entries…';
+      search.style.cssText = [
+        'width:100%', 'box-sizing:border-box', 'margin:0 0 8px',
+        'padding:7px 10px', 'font:inherit', 'font-size:12.5px', 'line-height:18px',
+        'border-radius:8px', 'border:1px solid var(--dsw-alias-border-subtle,rgba(127,127,127,.28))',
+        'background:transparent', 'color:inherit', 'outline:none',
+      ].join(';');
+      search.addEventListener('input', () => {
+        query = search.value.trim().toLowerCase();
+        signature = '';
+        renderRows();
+      });
+      body.appendChild(search);
 
       function renderRows() {
-        const labels = sidebarLabels();
+        const all = sidebarLabels();
         const hidden = readHidden();
-        const next = labels.join('\u0001') + '\u0000' + hidden.join('\u0001');
+        const labels = query ? all.filter((x) => x.toLowerCase().includes(query)) : all;
+        const next = all.join('\u0001') + '\u0000' + hidden.join('\u0001') + '\u0000' + query;
         if (next === signature) return;
         signature = next;
 
         body.textContent = '';
+        body.appendChild(search);
         if (!labels.length) {
           const empty = document.createElement('div');
           empty.style.cssText = 'padding:18px 0;font-size:12.5px;opacity:.55;';
-          empty.textContent = zh ? '正在读取侧边栏…' : 'Reading the sidebar…';
+          empty.textContent = query
+            ? (zh ? '没有匹配的条目' : 'No matching entries')
+            : (zh ? '正在读取侧边栏…' : 'Reading the sidebar…');
           body.appendChild(empty);
           return;
         }

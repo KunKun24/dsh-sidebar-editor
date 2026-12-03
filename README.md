@@ -2,7 +2,7 @@
 
 [**简体中文**](README.md) · [English](README.en.md)
 
-[![version](https://img.shields.io/badge/version-0.2.1-blue)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.3.0-blue)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh](https://img.shields.io/badge/DSH-%E2%89%A50.2.0--rc.2-8b5cf6)](https://github.com/KunKun24/dsh-sidebar-editor)
 
@@ -26,6 +26,8 @@ DSH 的左侧栏条目越装越多，官方只有「固定」一种整理方式�
 - **随时恢复**：弹窗底部「全部显示」一键还原，也可以单个重新打开
 - **内容多了能滚**：弹窗最大高度 78vh，条目超出时内部滚动，手机上也不会顶到屏幕外
 - **不碰官方数据**：只加一条 CSS 规则和菜单项，不修改任何插件的注册、不改侧栏配置
+- **搜索过滤**：条目多了也能一秒钟找到目标；**配置导入 / 导出**：隐藏列表导出为 JSON，换设备即还原
+- **更新提示**：打开弹窗时比对 GitHub 最新 Release，有新版本显示 `vX.Y.Z 可用`（失败静默，不打扰使用）
 - **失败自动降级**：菜单结构变化时注入会静默跳过，隐藏功能照常工作，不会白屏或报错
 
 ## 安装
