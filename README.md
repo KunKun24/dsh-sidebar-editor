@@ -8,7 +8,7 @@
 
 左侧栏放不下那么多入口？在「更多」菜单里加一项，把不想看见的按钮一个个关掉。
 
-![侧栏编辑器演示](assets/demo-dialog.gif)
+![侧栏编辑器演示](assets/demo-0.3.0.gif)
 
 > DeepSeek Harness（DSH）插件，需要 DSH 0.2.0-rc.2 及以上。
 
