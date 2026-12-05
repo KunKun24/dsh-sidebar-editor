@@ -5,6 +5,7 @@
 [![version](https://img.shields.io/badge/version-0.3.0-blue)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh](https://img.shields.io/badge/DSH-%E2%89%A50.2.0--rc.2-8b5cf6)](https://github.com/KunKun24/dsh-sidebar-editor)
+[![downloads](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/KunKun24/dsh-plugin-stats/main/badges/dsh-sidebar-editor.json)](https://github.com/KunKun24/dsh-plugin-stats)
 
 左侧栏放不下那么多入口？在「更多」菜单里加一项，把不想看见的按钮一个个关掉。
 
