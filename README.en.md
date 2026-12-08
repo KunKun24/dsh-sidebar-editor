@@ -21,7 +21,7 @@ The entry lives in the menu you already know: open More and the last row is **Ed
 
 ## Features
 
-- **Drag to reorder**: grab a row in the dialog and drop it where you want it in the sidebar; the order is kept across reloads
+- **Groups + drag to reorder**: tag each row as Common / Plugins / System / Agent to section the panel, then grab a row and drop it where you want it; both are kept across reloads
 - **Hide in one tap**: one switch per entry; turn it off and the row leaves the sidebar immediately
 - **Hidden is not removed**: hidden entries stay listed under a "Hidden" section in More and still open their panel
 - **Survives reloads**: switches are stored in the browser `localStorage`, so they persist across reloads and workspaces

@@ -11,6 +11,9 @@ window.__ModuleLoader__.load({
     const NS = 'sidebar-editor';
     const STORE_KEY = 'dsh-sidebar-editor:hidden';
     const ORDER_KEY = STORE_KEY + ':order';
+    const GROUPS_KEY = STORE_KEY + ':groups';
+    const GROUP_ORDER = ['', '常用', '插件', '系统', 'Agent'];
+    const groupName = (key) => (key === '' ? (isZh() ? '未分组' : 'Ungrouped') : key);
     const STYLE_ID = 'dsh-sidebar-editor-style';
     const PIN_RE = /^(?:固定到侧边栏|从侧边栏取消固定)(.+)$/;
     const CREATE_RE = /^(?:创建你的插件|Create your plugin)$/;
@@ -48,6 +51,29 @@ window.__ModuleLoader__.load({
         window.localStorage.setItem(ORDER_KEY, JSON.stringify(list));
       } catch {
         /* ignore quota / private mode */
+      }
+    }
+
+    function readGroups() {
+      try {
+        const raw = window.localStorage.getItem(GROUPS_KEY);
+        const doc = raw ? JSON.parse(raw) : {};
+        const out = {};
+        if (doc && typeof doc === 'object') {
+          for (const k of Object.keys(doc)) if (typeof doc[k] === 'string') out[k] = doc[k];
+        }
+        return out;
+      } catch {
+        return {};
+      }
+    }
+
+    function writeGroups(doc) {
+      try {
+        window.localStorage.setItem(GROUPS_KEY, JSON.stringify(doc));
+        return true;
+      } catch {
+        return false;
       }
     }
 
@@ -600,8 +626,18 @@ window.__ModuleLoader__.load({
       function renderRows() {
         const all = orderedLabels(sidebarLabels());
         const hidden = readHidden();
-        const labels = query ? all.filter((x) => x.toLowerCase().includes(query)) : all;
-        const next = all.join('\u0001') + '\u0000' + hidden.join('\u0001') + '\u0000' + query + '\u0000' + readOrder().join('\u0001');
+        const groups = readGroups();
+        const rank = (label) => {
+          const idx = GROUP_ORDER.indexOf(groups[label] || '');
+          return idx < 0 ? GROUP_ORDER.length : idx;
+        };
+        const sorted = all.slice().sort((a, b) => {
+          const ra = rank(a);
+          const rb = rank(b);
+          return ra === rb ? all.indexOf(a) - all.indexOf(b) : ra - rb;
+        });
+        const labels = query ? sorted.filter((x) => x.toLowerCase().includes(query)) : sorted;
+        const next = all.join('\u0001') + '\u0000' + hidden.join('\u0001') + '\u0000' + query + '\u0000' + readOrder().join('\u0001') + '\u0000' + JSON.stringify(groups);
         if (next === signature) return;
         signature = next;
 
@@ -617,7 +653,17 @@ window.__ModuleLoader__.load({
           return;
         }
 
+        let lastGroup = null;
         labels.forEach((label, index) => {
+          const group = groups[label] || '';
+          if (group !== lastGroup) {
+            lastGroup = group;
+            const cap = document.createElement('div');
+            cap.setAttribute('data-se-group', group || 'none');
+            cap.style.cssText = 'font-size:11px;letter-spacing:.04em;text-transform:uppercase;opacity:.5;padding:14px 0 4px;';
+            cap.textContent = groupName(group);
+            body.appendChild(cap);
+          }
           const isHidden = hidden.includes(label);
           const row = document.createElement('div');
           row.setAttribute('data-se-label', label);
@@ -682,7 +728,28 @@ window.__ModuleLoader__.load({
             row.style.boxShadow = '';
           });
 
+          const picker = document.createElement('select');
+          picker.setAttribute('data-se-group-pick', label);
+          picker.title = zh ? '分组' : 'Group';
+          picker.style.cssText = 'flex:none;font:inherit;font-size:12px;padding:3px 4px;border-radius:8px;border:1px solid var(--dsw-alias-border-subtle,rgba(127,127,127,.28));background:transparent;color:inherit;';
+          for (const key of GROUP_ORDER) {
+            const opt = document.createElement('option');
+            opt.value = key;
+            opt.textContent = groupName(key);
+            if ((groups[label] || '') === key) opt.selected = true;
+            picker.appendChild(opt);
+          }
+          picker.addEventListener('change', () => {
+            const doc = readGroups();
+            if (picker.value) doc[label] = picker.value;
+            else delete doc[label];
+            writeGroups(doc);
+            signature = '';
+            renderRows();
+          });
+
           row.appendChild(text);
+          row.appendChild(picker);
           row.appendChild(makeSwitch(!isHidden, () => {
             const list = readHidden();
             const nextList = list.includes(label) ? list.filter((x) => x !== label) : [...list, label];
