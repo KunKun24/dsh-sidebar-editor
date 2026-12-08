@@ -102,7 +102,7 @@ window.__ModuleLoader__.load({
     }
 
 
-    const VERSION = '0.4.0';
+    const VERSION = '0.5.0';
     const REPO = 'KunKun24/dsh-sidebar-editor';
 
     /** 弹窗打开时顺手比对 GitHub 最新 Release；失败静默，不阻塞、不弹错。 */
