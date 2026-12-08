@@ -10,6 +10,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'sidebar-editor';
     const STORE_KEY = 'dsh-sidebar-editor:hidden';
+    const ORDER_KEY = STORE_KEY + ':order';
     const STYLE_ID = 'dsh-sidebar-editor-style';
     const PIN_RE = /^(?:固定到侧边栏|从侧边栏取消固定)(.+)$/;
     const CREATE_RE = /^(?:创建你的插件|Create your plugin)$/;
@@ -32,6 +33,38 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function readOrder() {
+      try {
+        const raw = window.localStorage.getItem(ORDER_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list.filter((x) => typeof x === 'string') : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function writeOrder(list) {
+      try {
+        window.localStorage.setItem(ORDER_KEY, JSON.stringify(list));
+      } catch {
+        /* ignore quota / private mode */
+      }
+    }
+
+    function orderedLabels(all) {
+      const order = readOrder();
+      if (!order.length) return all.slice();
+      const rank = new Map(order.map((label, i) => [label, i]));
+      return all
+        .map((label, i) => ({ label, i }))
+        .sort((a, b) => {
+          const ra = rank.has(a.label) ? rank.get(a.label) : 1e9;
+          const rb = rank.has(b.label) ? rank.get(b.label) : 1e9;
+          return ra === rb ? a.i - b.i : ra - rb;
+        })
+        .map((x) => x.label);
+    }
+
     function writeHidden(list) {
       memHidden = list.slice();
       try {
@@ -43,7 +76,7 @@ window.__ModuleLoader__.load({
     }
 
 
-    const VERSION = '0.3.0';
+    const VERSION = '0.4.0';
     const REPO = 'KunKun24/dsh-sidebar-editor';
 
     /** 弹窗打开时顺手比对 GitHub 最新 Release；失败静默，不阻塞、不弹错。 */
@@ -147,6 +180,27 @@ window.__ModuleLoader__.load({
         row.setAttribute('data-se-hidden-row', '1');
         row.style.display = 'none';
       }
+    }
+
+
+    /** 侧栏行的显式排序：按存储顺序重排整行（按钮 + 图钉），React 重渲染后由 tick 重放。 */
+    function applyOrder() {
+      const order = readOrder();
+      if (!order.length) return;
+      const rows = [];
+      for (const label of order) {
+        const button = rowButton(label);
+        if (!button) continue;
+        const row = rowContainer(button) || button;
+        if (row && !rows.includes(row)) rows.push(row);
+      }
+      if (rows.length < 2) return;
+      const parent = rows[0].parentElement;
+      if (!parent || rows.some((row) => row.parentElement !== parent)) return;
+      const children = [...parent.children];
+      const firstIndex = Math.min(...rows.map((row) => children.indexOf(row)).filter((i) => i >= 0));
+      const anchor = children.slice(firstIndex).find((child) => !rows.includes(child)) || null;
+      for (const row of rows) parent.insertBefore(row, anchor);
     }
 
     let cssSignature = null;
@@ -524,6 +578,7 @@ window.__ModuleLoader__.load({
 
       let signature = '';
       let query = '';
+      let dragging = '';
 
       const search = document.createElement('input');
       search.type = 'search';
@@ -543,10 +598,10 @@ window.__ModuleLoader__.load({
       body.appendChild(search);
 
       function renderRows() {
-        const all = sidebarLabels();
+        const all = orderedLabels(sidebarLabels());
         const hidden = readHidden();
         const labels = query ? all.filter((x) => x.toLowerCase().includes(query)) : all;
-        const next = all.join('\u0001') + '\u0000' + hidden.join('\u0001') + '\u0000' + query;
+        const next = all.join('\u0001') + '\u0000' + hidden.join('\u0001') + '\u0000' + query + '\u0000' + readOrder().join('\u0001');
         if (next === signature) return;
         signature = next;
 
@@ -584,6 +639,49 @@ window.__ModuleLoader__.load({
           text.appendChild(name);
           text.appendChild(state);
 
+          row.draggable = true;
+          row.setAttribute('data-se-drag', label);
+          row.style.cursor = 'grab';
+          row.addEventListener('dragstart', (event) => {
+            dragging = label;
+            try {
+              event.dataTransfer.setData('text/plain', label);
+              event.dataTransfer.effectAllowed = 'move';
+            } catch (error) {
+              /* ignore */
+            }
+          });
+          row.addEventListener('dragover', (event) => {
+            if (!dragging || dragging === label) return;
+            event.preventDefault();
+            row.style.boxShadow = 'inset 0 2px 0 0 var(--dsw-alias-brand-primary, #4d6bfe)';
+          });
+          row.addEventListener('dragleave', () => {
+            row.style.boxShadow = '';
+          });
+          row.addEventListener('drop', (event) => {
+            if (!dragging) return;
+            event.preventDefault();
+            row.style.boxShadow = '';
+            const current = orderedLabels(sidebarLabels());
+            const from = dragging;
+            dragging = '';
+            if (!current.includes(from)) return;
+            const rest = current.filter((x) => x !== from);
+            const target = rest.indexOf(label);
+            if (target < 0) return;
+            rest.splice(target, 0, from);
+            writeOrder(rest);
+            signature = '';
+            applyOrder();
+            renderRows();
+            applyHiding();
+          });
+          row.addEventListener('dragend', () => {
+            dragging = '';
+            row.style.boxShadow = '';
+          });
+
           row.appendChild(text);
           row.appendChild(makeSwitch(!isHidden, () => {
             const list = readHidden();
@@ -598,6 +696,7 @@ window.__ModuleLoader__.load({
         });
       }
 
+      applyOrder();
       renderRows();
       document.body.appendChild(overlay);
       if (typeof overlay.showModal === 'function') {
@@ -620,6 +719,7 @@ window.__ModuleLoader__.load({
         queued = false;
         renderCss();
         if (menuRoot()) decorate(ctx);
+        applyOrder();
         applyHiding();
       };
       const schedule = () => {
@@ -646,6 +746,7 @@ window.__ModuleLoader__.load({
       document.addEventListener('visibilitychange', onVisible);
       const onStorage = () => {
         renderCss();
+        applyOrder();
         applyHiding();
       };
       window.addEventListener('storage', onStorage);
