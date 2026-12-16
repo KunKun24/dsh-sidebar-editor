@@ -16,6 +16,7 @@ window.__ModuleLoader__.load({
     const groupName = (key) => (key === '' ? (isZh() ? '未分组' : 'Ungrouped') : key);
     const STYLE_ID = 'dsh-sidebar-editor-style';
     const PIN_RE = /^(?:固定到侧边栏|从侧边栏取消固定)(.+)$/;
+    const PIN_EN_RE = /^(?:Unpin|Pin)\s+(.+?)\s+(?:from|to)\s+sidebar$/i;
     const CREATE_RE = /^(?:创建你的插件|Create your plugin)$/;
 
     const isZh = () => (navigator.language || '').toLowerCase().startsWith('zh');
@@ -102,7 +103,7 @@ window.__ModuleLoader__.load({
     }
 
 
-    const VERSION = '0.5.0';
+    const VERSION = '0.5.1';
     const REPO = 'KunKun24/dsh-sidebar-editor';
 
     /** 弹窗打开时顺手比对 GitHub 最新 Release；失败静默，不阻塞、不弹错。 */
@@ -139,12 +140,29 @@ window.__ModuleLoader__.load({
       return String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
     }
 
-    /** 侧栏里所有可隐藏的条目名：从每行的「固定/取消固定」按钮反推。 */
+    function pinLabelOf(button) {
+      const aria = (button && button.getAttribute('aria-label')) || '';
+      const hit = PIN_RE.exec(aria) || PIN_EN_RE.exec(aria);
+      return hit ? hit[1].trim() : '';
+    }
+
+    /**
+     * 侧栏里所有可隐藏的条目名。
+     * 0.3.0 起侧栏行结构稳定为 panelEntry > button.panelRow[aria-label]，直接按行读；
+     * 读不到再退回旧的「固定/取消固定」按钮反推（0.2.x 中英文都兼容）。
+     */
     function sidebarLabels() {
       const seen = new Set();
-      for (const button of document.querySelectorAll('button[aria-label]')) {
-        const hit = PIN_RE.exec(button.getAttribute('aria-label') || '');
-        if (hit && hit[1]) seen.add(hit[1].trim());
+      for (const button of document.querySelectorAll('[class*="panelEntry"] > button[class*="panelRow"][aria-label]')) {
+        if (button.getAttribute('aria-haspopup') === 'menu') continue;
+        const label = (button.getAttribute('aria-label') || '').trim();
+        if (label && label !== 'More' && label !== '更多') seen.add(label);
+      }
+      if (!seen.size) {
+        for (const button of document.querySelectorAll('button[aria-label]')) {
+          const label = pinLabelOf(button);
+          if (label) seen.add(label);
+        }
       }
       return [...seen];
     }
@@ -167,15 +185,14 @@ window.__ModuleLoader__.load({
     }
 
     function pinButton(label) {
-      return [...document.querySelectorAll('button[aria-label]')].find((button) => {
-        const hit = PIN_RE.exec(button.getAttribute('aria-label') || '');
-        return Boolean(hit) && hit[1].trim() === label;
-      });
+      return [...document.querySelectorAll('button[aria-label]')].find((button) => pinLabelOf(button) === label);
     }
 
     /** 整行（按钮 + 固定按钮）一起藏，避免只剩一个图钉飘在原处。 */
     function rowContainer(button) {
       const label = (button.getAttribute('aria-label') || '').trim();
+      const entry = button.closest('[class*="panelEntry"]');
+      if (entry) return entry;
       const pin = pinButton(label);
       let node = button;
       for (let depth = 0; depth < 4 && node.parentElement; depth += 1) {

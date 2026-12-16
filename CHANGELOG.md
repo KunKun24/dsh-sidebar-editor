@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.5.1 — 2026-12-17
+
+### 修复
+
+- **适配 DSH 0.3.0**：侧栏行改为直接读 `panelEntry > button.panelRow[aria-label]`，不再依赖「固定/取消固定」按钮的文字反推；英文界面下固定按钮（`Pin X to sidebar` / `Unpin X from sidebar`）也能识别。旧的 0.2.x 结构仍保留兜底。
+
 ## 0.5.0 — 2026-12-08
 
 ### 新增

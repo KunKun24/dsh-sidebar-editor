@@ -2,7 +2,7 @@
 
 [**简体中文**](README.md) · [English](README.en.md)
 
-[![version](https://img.shields.io/badge/version-0.3.0-blue)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.5.1-blue)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh](https://img.shields.io/badge/DSH-%E2%89%A50.2.0--rc.2-8b5cf6)](https://github.com/KunKun24/dsh-sidebar-editor)
 [![downloads](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/KunKun24/dsh-plugin-stats/main/badges/dsh-sidebar-editor.json)](https://github.com/KunKun24/dsh-plugin-stats)
@@ -66,10 +66,10 @@ State is per browser and per device; click **Show all** to clear it.
 
 ## Limitations
 
-- Entries are detected in the browser from button `aria-label`s (the pin button reads "Pin <name> to the sidebar"). If DSH restructures that markup, hiding stops working but nothing else breaks
+- Entries are detected in the browser from button `aria-label`s: since DSH 0.3.0 the sidebar row itself (`panelEntry > button.panelRow`) is read, with the old pin-button text as fallback (English pin labels included). If DSH restructures that markup, hiding stops working but nothing else breaks
 - Only the visible rows are hidden; plugin registrations are untouched, and stale switches disappear from the dialog automatically
 - The More menu is rendered by a built-in DSH plugin with no extension point, so **Edit sidebar…** is injected from the browser side; a menu redesign simply skips the injection
-- Tested on DSH 0.2.0-rc.2 → 0.2.3
+- Tested on DSH 0.2.0-rc.2 → 0.3.0
 
 ## Data and privacy
 

@@ -2,7 +2,7 @@
 
 [**简体中文**](README.md) · [English](README.en.md)
 
-[![version](https://img.shields.io/badge/version-0.3.0-blue)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-0.5.1-blue)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh](https://img.shields.io/badge/DSH-%E2%89%A50.2.0--rc.2-8b5cf6)](https://github.com/KunKun24/dsh-sidebar-editor)
 [![downloads](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/KunKun24/dsh-plugin-stats/main/badges/dsh-sidebar-editor.json)](https://github.com/KunKun24/dsh-plugin-stats)
@@ -70,7 +70,7 @@ dsh plugin --profile web add link:/path/to/dsh-sidebar-editor
 - 靠浏览器端识别侧栏条目（读按钮的 `aria-label`，其中固定按钮的文字形如「固定到侧边栏<名字>」）。DSH 改版换掉这套结构时，隐藏会失效但不影响其它功能
 - 只隐藏可视行，不改插件本身的注册；插件卸载后残留的开关项会在弹窗里自动消失
 - 「更多」菜单由 DSH 内置插件渲染，没有给第三方的扩展点，所以「编辑侧边栏…」是从浏览器端注入的；菜单改版时注入会跳过
-- 实测 DSH 0.2.0-rc.2 → 0.2.3 可用
+- 实测 DSH 0.2.0-rc.2 → 0.3.0 可用（0.3.0 起直接按 `panelEntry > panelRow` 行结构读取条目，旧结构保留兜底）
 
 ## 数据与隐私
 
